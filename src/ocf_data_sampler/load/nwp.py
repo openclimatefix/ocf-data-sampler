@@ -47,7 +47,7 @@ def open_nwp(zarr_path: ZarrSource) -> xr.DataArray:
     da = da.transpose("init_time_utc", "step", "channel", x_coord, y_coord)
 
     if not np.issubdtype(da.dtype, np.floating):
-        raise TypeError(f"NWP data should be floating, not {da.dtype}")
+        raise TypeError(f"NWP data from {zarr_path} should be floating, not {da.dtype}")
 
     return da
 
