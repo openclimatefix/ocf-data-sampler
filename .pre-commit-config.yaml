@@ -1,4 +1,5 @@
-# Run the CI checks without modifying files, using the latest tool releases as CI does
+# Run the CI checks without modifying files, using the latest tool releases as CI does.
+# On commit: ruff check and ruff format. On push: all three hooks, including ty.
 default_install_hook_types: [pre-commit, pre-push]
 
 repos:
