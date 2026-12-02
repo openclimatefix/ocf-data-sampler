@@ -276,8 +276,26 @@ def fill_time_periods(time_periods: pd.DataFrame, freq: np.timedelta64) -> NDArr
 
     start_dts = datetime_ceil(time_periods["start_dt"].values, freq)
     end_dts = time_periods["end_dt"].values
-    date_ranges = [
-        np.arange(start_dt, end_dt, freq)
-        for start_dt, end_dt in zip(start_dts, end_dts, strict=True)
-    ]
-    return np.concatenate(date_ranges)
+
+    # Discard periods left empty after ceiling the start to the grid
+    mask = start_dts < end_dts
+    start_dts = start_dts[mask]
+    end_dts = end_dts[mask]
+
+    # Each period holds ceil((end - start) / freq) timestamps
+    num_t0s_each_period = -((start_dts - end_dts) // freq)
+
+    # The function will return this many t0s in the final array
+    total_num_t0s = num_t0s_each_period.sum()
+
+    # The index position into the final array of the start of each period
+    index_of_period_start = np.cumsum(num_t0s_each_period) - num_t0s_each_period
+
+    # Calculate the position of each output timestamp within its own period. e.g. in the period
+    # [12:00, 14:00) with freq=15min, the t0 time 12:00 is "position" 0 and 12:30 is position 2.
+    # This is true regardless of where the period [12:00, 14:00) comes in the sequence of all
+    # periods.
+    position_within_period = np.arange(total_num_t0s) - np.repeat(
+        index_of_period_start, num_t0s_each_period
+    )
+    return np.repeat(start_dts, num_t0s_each_period) + position_within_period * freq
