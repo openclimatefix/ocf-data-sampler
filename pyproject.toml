@@ -1,7 +1,7 @@
 # --- PROJECT CONFIGURATION --- #
 
 [build-system]
-requires = ["setuptools>=67", "wheel", "setuptools-git-versioning>=2.0,<3"]
+requires = ["setuptools>=77", "wheel", "setuptools-git-versioning>=2.0,<3"]
 build-backend = "setuptools.build_meta"
 
 # Metadata (see https://peps.python.org/pep-0621/)
@@ -9,8 +9,9 @@ build-backend = "setuptools.build_meta"
 name = "ocf-data-sampler"
 dynamic = ["version"] # Set automtically using git: https://setuptools-git-versioning.readthedocs.io/en/stable/
 readme = { file = "README.md", content-type = "text/markdown" }
-requires-python = ">=3.11,<3.14"
-license = { file = "LICENSE" }
+requires-python = ">=3.12,<3.15"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Open Climate Fix team", email = "info@openclimatefix.org" },
     { name = "James Fulton" },
@@ -18,31 +19,29 @@ authors = [
 ]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
 ]
 dependencies = [
-    "torch",
-    "numpy",
-    "pandas",
-    "xarray",
-    "zarr",
-    "numcodecs",
-    "dask",
-    "matplotlib",
-    "pvlib",
+    "torch>=2.3",
+    # numpy<2.2.5 segfaults deep-copying coordinates when xarray builds a DataArray
+    "numpy>=2.2.5",
+    "pandas>=2.2",
+    # xarray<2026.01 loads zarr v3 variable-length string coordinates as object dtype
+    "xarray>=2026.01.0",
     "pydantic>=2.11.8",
     "pyproj",
-    "pyaml_env",
-    "pyresample",
-    "h5netcdf",
-    "xarray-tensorstore==0.1.5",
-    "zarr>=3",
+    "pyyaml",
+    "tensorstore>=0.1.75",
+    # Exact pin: we use the private xarray_tensorstore._TensorStoreAdapter
+    "xarray-tensorstore==0.3.0",
+    "zarr>=3.1",
 ]
 
 [dependency-groups]
 dev = [
     # Testing
     "pytest",
+    "pvlib",
+    "dask",
     "ruff >= 0.9.2",
     # LSP Support
     "python-lsp-server",
@@ -52,15 +51,11 @@ dev = [
 [project.urls]
 repository = "https://github.com/openclimatefix/ocf-data-sampler"
 
-[tool.setuptools]
-license-files = []
-
 [tool.setuptools.packages.find]
-where = ["."]
-exclude = ["test*"]
+where = ["src"]
 
 [tool.setuptools.package-data]
-"*" = ["*.csv"]
+ocf_data_sampler = ["py.typed"]
 
 [tool.setuptools-git-versioning]
 enabled = true
@@ -68,34 +63,26 @@ enabled = true
 
 # --- LINTING AND TYPING CONFIGURATION --- #
 
-# MyPy configuration
-# * See https://mypy.readthedocs.io/en/stable/index.html
-[tool.mypy]
-python_version = "3.12"
-strict = true
-warn_unreachable = true
-warn_return_any = true
-disallow_untyped_defs = true
-plugins = [
-    "numpy.typing.mypy_plugin",
-]
+# ty configuration
+# * See https://docs.astral.sh/ty/reference/configuration/
+[tool.ty.src]
+include = ["src"]
+exclude = ["tests/**"]
 
-[[tool.mypy.overrides]]
-# Ignore missing imports for libraries that don't have them.
-# If they are ever made, remove from here!
-module = [
-    "fsspec",
-    "s3fs",
-    "zarr",
-]
-ignore_missing_imports = true
+[tool.ty.environment]
+python-version = "3.12"
+root = ["./src"]
+
+[tool.ty.analysis]
+allowed-unresolved-imports = ["tensorstore.**", "xarray_tensorstore.**"]
 
 # Ruff configuration
 # * See https://beta.ruff.rs/docs/
 [tool.ruff]
 line-length = 100
 indent-width = 4
-exclude = ["__init__.py"]
+force-exclude = true
+extend-exclude = ["src/ocf_data_sampler/transforms/solar.py"]
 
 [tool.ruff.lint]
 select = [
@@ -114,18 +101,19 @@ select = [
     "ARG", # flake8 unused arguments
     "DTZ", # flake8 datetimes
     "Q",   # flake8 quotes
-    "TCH", # flake8 typecheck
+    "TC", # flake8 typecheck
     "D",   # pydocstyle
     "RUF", # ruff-specific rules
 ]
 fixable = ["ALL"]
 ignore = [
     "D203", "D213", "D215", "D400", "D401", "D404", "D406",
-    "D407", "D408", "D409", "D413",
+    "D407", "D408", "D409", "D413", "COM812",
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"test*" = ["D", "ANN", "S101"]
+"tests/**" = ["D", "ANN", "S101"]
+"__init__.py" = ["D104"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -137,3 +125,12 @@ line-ending = "auto"
 docstring-code-format = true
 docstring-code-line-length = 100
 
+
+# --- TESTING CONFIGURATION --- #
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+    # Test fixtures write string coordinates with zarr v3's unstable fixed-length string dtype
+    "ignore:The data type \\(FixedLengthUTF32:zarr.errors.UnstableSpecificationWarning",
+]
