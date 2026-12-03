@@ -55,8 +55,8 @@ graph TD
 Preprocessing includes NWP accumulation differencing, normalisation, and filling dropped and
 missing values. Sample construction adds the configured solar position and time features.
 
-Every requested location must have valid samples. Use `sampling_grid.exclude_location_ids` to
-exclude locations intentionally. For concurrent samples, times that are unavailable at any
+Every location in the locations CSV must have valid samples. To exclude a location, remove its
+row from the CSV. For concurrent samples, times that are unavailable at any
 requested location are excluded from the index.
 
 ## Sample fields

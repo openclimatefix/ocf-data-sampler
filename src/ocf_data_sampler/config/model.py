@@ -430,12 +430,6 @@ class SamplingGrid(Base):
         "and their coordinates) - see `ocf_data_sampler.load.locations.open_locations`.",
     )
 
-    exclude_location_ids: list[str] = Field(
-        default=[],
-        description="Location IDs from the locations metadata to drop from the sampling grid. "
-        "Every ID listed must be present in the locations data.",
-    )
-
     t0_resolution_minutes: int = Field(
         ...,
         gt=0,
@@ -447,14 +441,6 @@ class SamplingGrid(Base):
     def validate_resolution(cls, resolution: int) -> int:
         """Validate the supported temporal resolution."""
         return _validate_grid_resolution_minutes(resolution)
-
-    @field_validator("exclude_location_ids")
-    def validate_exclude_location_ids_unique(cls, v: list[str]) -> list[str]:
-        """Reject repeated excluded location IDs."""
-        duplicates = {i for i in v if v.count(i) > 1}
-        if duplicates:
-            raise ValueError(f"exclude_location_ids contains duplicates: {sorted(duplicates)}")
-        return v
 
 
 class SolarPosition(TimeWindowMixin):

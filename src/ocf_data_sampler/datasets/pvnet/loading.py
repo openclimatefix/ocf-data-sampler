@@ -101,26 +101,13 @@ def open_sources(
     return source_data
 
 
-def load_locations(csv_path: str, exclude_ids: list[str] | None = None) -> list[Location]:
+def load_locations(csv_path: str) -> list[Location]:
     """Load the locations metadata and build the list of all locations.
 
     Args:
         csv_path: Path to the locations CSV data
-        exclude_ids: Location IDs to drop from the returned locations
     """
     locations_data = open_locations(csv_path)
-
-    if exclude_ids:
-        missing_ids = np.setdiff1d(exclude_ids, locations_data["location_id"].values)
-        if len(missing_ids) > 0:
-            raise ValueError(
-                f"Cannot exclude location IDs which are not in the locations data: {missing_ids}",
-            )
-
-        locations_data = locations_data[~locations_data["location_id"].isin(exclude_ids)]
-
-        if len(locations_data) == 0:
-            raise ValueError("All location IDs in the locations data have been excluded")
 
     longitudes = locations_data["longitude"].values
     latitudes = locations_data["latitude"].values
