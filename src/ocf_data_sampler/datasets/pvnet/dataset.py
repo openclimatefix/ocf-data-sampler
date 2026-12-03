@@ -136,10 +136,7 @@ class AbstractPVNetDataset[
         else:
             config = load_yaml_configuration(config)
 
-        self.locations = load_locations(
-            config.sampling_grid.locations_csv_path,
-            config.sampling_grid.exclude_location_ids,
-        )
+        self.locations = load_locations(config.sampling_grid.locations_csv_path)
 
         location_ids = [loc.id for loc in self.locations]
         source_data = open_sources(config, location_ids=location_ids)

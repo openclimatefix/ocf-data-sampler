@@ -65,11 +65,6 @@ def _assert_samples_equal(sample0, sample1):
             assert sample0[k] == sample1[k]
 
 
-def _expected_num_locations(dataset, catalog_ids):
-    """The catalogued locations which survive the config's exclusion list."""
-    return len(catalog_ids) - len(dataset.config.sampling_grid.exclude_location_ids)
-
-
 def _extract_backing_data(da):
     # Inspect the backing object without triggering a lazy read
     return da.data if isinstance(da, LightDataArray) else da.variable._data
@@ -102,12 +97,11 @@ def test_pvnet_dataset(tmp_path, pvnet_config):
     expected_t0s = to_datetime64(
         ["2023-01-01 06:00", "2023-01-01 06:30", "2023-01-01 12:00", "2023-01-01 12:30"]
     )
-    num_locs = _expected_num_locations(dataset, LOCATION_IDS)
 
-    assert len(dataset.locations) == num_locs
+    assert len(dataset.locations) == len(LOCATION_IDS)
 
     np.testing.assert_array_equal(np.unique(dataset.sample_index.t0), expected_t0s)
-    assert len(dataset) == num_locs * len(expected_t0s)
+    assert len(dataset) == len(LOCATION_IDS) * len(expected_t0s)
 
     sample = dataset[0]
 
@@ -128,11 +122,7 @@ def test_pvnet_concurrent_dataset(tmp_path, pvnet_config):
 
     config.sampling_grid.locations_csv_path = locations_path
 
-    expected_locs = [
-        location_id
-        for location_id in df_locations["location_id"]
-        if location_id not in config.sampling_grid.exclude_location_ids
-    ]
+    expected_locs = list(df_locations["location_id"])
 
     concurrent_dataset = PVNetConcurrentDataset(config, include_extra_metadata=True)
     # Valid t0s run from 03:00 to 22:00 at 30-minute intervals, giving 39 samples:
@@ -164,7 +154,7 @@ def test_pvnet_dataset_without_generation(pvnet_config):
 
     dataset = PVNetDataset(config)
 
-    assert len(dataset.locations) == _expected_num_locations(dataset, LOCATION_IDS)
+    assert len(dataset.locations) == len(LOCATION_IDS)
 
     sample = dataset[0]
     assert "generation_input" not in sample
