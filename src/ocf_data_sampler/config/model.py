@@ -8,11 +8,6 @@ from pydantic import AfterValidator, BaseModel, Field, field_validator, model_va
 
 from ocf_data_sampler.common.types import ZarrSource
 
-# Recognised NWP provider names
-type NWPProvider = Literal[
-    "ocf_cloudcasting", "ecmwf_ifs", "gdm_weathernext", "mo_global", "mo_ukv"
-]
-
 
 def _validate_grid_resolution_minutes(resolution: int) -> int:
     """Validate a positive cadence against the datetime floor/ceil restrictions.
@@ -289,8 +284,9 @@ class NWP(TimeWindowMixin, NaNPolicyMixin, SpatialWindowMixin):
         "no added delay. None disables delays.",
     )
 
-    provider: NWPProvider = Field(
+    provider: str = Field(
         ...,
+        min_length=1,
         description="The provider of the NWP data. This is metadata and does not affect loading.",
     )
 
