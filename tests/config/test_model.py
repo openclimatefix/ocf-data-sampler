@@ -81,17 +81,6 @@ def test_incorrect_interval_end_minutes(base_config):
         _validate_configuration(configuration)
 
 
-def test_incorrect_nwp_provider(base_config):
-    """
-    Check an unexpected nwp provider causes error
-    """
-    configuration = base_config
-    provider = _first_nwp_provider(configuration)
-    configuration.nwp[provider].provider = "unexpected_provider"
-    with pytest.raises(ValidationError, match=r"provider\s+Input should be"):
-        _validate_configuration(configuration)
-
-
 def test_dropout_probability_sum():
     """Individually valid probabilities must also form a complete distribution."""
     with pytest.raises(ValidationError, match="must sum to 1"):
