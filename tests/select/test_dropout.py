@@ -1,82 +1,23 @@
-import pandas as pd
+from unittest.mock import Mock
+
+import numpy as np
 import pytest
-import xarray as xr
 
-from ocf_data_sampler.select.dropout import apply_history_dropout
-from ocf_data_sampler.utils import minutes
-
-
-def test_apply_history_dropout_multiple_timedeltas(da_sample):
-    t0 = da_sample.time_utc.values[-1]
-
-    da_sample_dropout = apply_history_dropout(
-        t0,
-        dropout_timedeltas=minutes([-30, -45]),
-        dropout_frac=1,
-        da=da_sample,
-    )
-
-    latest_expected_cut_off = t0 + minutes(-30)
-
-    assert (
-        da_sample_dropout
-        .sel(time_utc=slice(latest_expected_cut_off + minutes(5), None))
-        .isnull()
-        .all()
-    )
+from ocf_data_sampler.common.time_utils import minutes
+from ocf_data_sampler.select.dropout import choose_delay
 
 
-def test_apply_history_dropout_none(da_sample):
-    t0 = da_sample.time_utc.values[-1]
+@pytest.mark.parametrize(
+    "random_value, expected_minutes",
+    # The cumulative sum of these probabilities rounds to just below 1, so a random value of
+    # 1 - 1e-16 is not below it
+    [(0.0, 0), (0.06, 30), (0.7, 60), (1 - 1e-16, 60)],
+)
+def test_choose_delay(random_value, expected_minutes):
+    """Weights select their own delays, with rounding falling back to the last delay."""
+    minute_probabilities = {0: 0.06, 30: 0.57, 60: 0.37}
 
-    da_sample_dropout = apply_history_dropout(
-        t0,
-        dropout_timedeltas=[minutes(-30)],
-        dropout_frac=0,
-        da=da_sample,
-    )
-    xr.testing.assert_equal(da_sample_dropout, da_sample)
+    rng = Mock(spec=np.random.Generator)
+    rng.random.return_value = random_value
 
-    da_sample_dropout = apply_history_dropout(
-        t0,
-        dropout_timedeltas=[],
-        dropout_frac=0,
-        da=da_sample,
-    )
-    xr.testing.assert_equal(da_sample_dropout, da_sample)
-
-
-def test_apply_history_dropout_list(da_sample):
-    t0 = da_sample.time_utc.values[-1]
-
-    da_sample_dropout = apply_history_dropout(
-        t0,
-        dropout_timedeltas=minutes([-30, -45]),
-        dropout_frac=[0.5, 0.5],
-        da=da_sample,
-    )
-
-    latest_expected_cut_off = t0 + minutes(-30)
-
-    assert (
-        da_sample_dropout
-        .sel(time_utc=slice(latest_expected_cut_off + minutes(5), None))
-        .isnull()
-        .all()
-    )
-
-
-@pytest.mark.parametrize("t0_str", ["12:30", "13:00", "13:30"])
-def test_apply_history_dropout(da_sample, t0_str):
-    t0_time = pd.Timestamp(f"2024-01-01 {t0_str}")
-    dropout_time = t0_time + minutes(-30)
-
-    da_dropout = apply_history_dropout(
-        t0_time,
-        dropout_timedeltas=[minutes(-30)],
-        dropout_frac=1.0,
-        da=da_sample,
-    )
-
-    assert da_dropout.sel(time_utc=slice(None, dropout_time)).notnull().all()
-    assert da_dropout.sel(time_utc=slice(dropout_time + minutes(5), t0_time)).isnull().all()
+    assert choose_delay(minute_probabilities, rng) == minutes(expected_minutes)
